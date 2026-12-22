@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#07021a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="NEON RUSH 3D - a futuristic neon endless runner. Dodge, jump, slide and survive the grid.">
+  <title>NEON RUSH 3D</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='.45' stop-color='%2300f0ff'/%3E%3Cstop offset='1' stop-color='%23ff2bd6' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%2307021a'/%3E%3Ccircle cx='32' cy='32' r='22' fill='url(%23g)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Records any script that fails to load so the loader can show a clear error.
+    window.__loadErrors = [];
+    window.NR_FAIL = function (el) { window.__loadErrors.push(el.getAttribute('src')); };
+  </script>
+</head>
+<body>
+  <div id="app">
+    <!-- WebGL canvas is inserted here; this layer also receives swipe/tap input -->
+    <div id="game-container" aria-label="Game area"></div>
+    <div id="vignette"></div>
+    <div id="hit-flash"></div>
+
+    <!-- ===================== HUD ===================== -->
+    <div id="hud" class="hidden" aria-live="polite">
+      <div class="hud-top">
+        <div class="hud-score-block">
+          <div class="hud-label">SCORE</div>
+          <div id="hud-score" class="hud-score">0</div>
+          <div class="hud-sub"><span id="hud-distance">0</span>&nbsp;M &nbsp;·&nbsp; BEST <span id="hud-best">0</span></div>
+        </div>
+        <div class="hud-right">
+          <div class="hud-coins" id="hud-coins-wrap"><span class="coin-icon" aria-hidden="true"></span><span id="hud-coins">0</span></div>
+          <div class="hud-buttons">
+            <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" title="Sound (M)">
+              <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+              <svg class="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+            <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause" title="Pause (P / Esc)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="hud-multiplier" class="hud-multiplier hidden">x2</div>
+      <div id="hud-powerups" class="hud-powerups"></div>
+      <div class="hud-speed"><span class="hud-speed-label">SPEED</span><div class="hud-speed-track"><div id="hud-speed-fill" class="hud-speed-fill"></div></div></div>
+    </div>
+
+    <div id="first-hint" class="first-hint hidden" aria-hidden="true">
+      <span class="fh-title">HOW TO PLAY</span>
+      <span class="fh-line">&larr; &rarr; switch lane &middot; &uarr; jump barriers &middot; &darr; slide under lasers</span>
+      <span class="fh-touch">Swipe left / right to switch lane &middot; up to jump &middot; down to slide</span>
+    </div>
+    <div id="toast-layer" aria-live="polite"></div>
+    <div id="countdown" class="countdown hidden"></div>
+
+    <!-- ===================== LOADING ===================== -->
+    <section id="screen-loading" class="screen visible">
+      <div class="panel panel-loading">
+        <div class="logo small"><span class="logo-neon">NEON</span><span class="logo-rush">RUSH</span><span class="logo-3d">3D</span></div>
+        <div class="loading-track"><div id="loading-bar" class="loading-bar"></div></div>
+        <div id="loading-text" class="loading-text">Loading…</div>
+      </div>
+    </section>
+
+    <!-- ===================== ERROR ===================== -->
+    <section id="screen-error" class="screen hidden" role="alertdialog" aria-labelledby="error-title">
+      <div class="panel panel-error">
+        <h2 id="error-title" class="screen-title danger">SOMETHING WENT WRONG</h2>
+        <p id="error-message" class="error-message">The game could not start.</p>
+        <p class="error-hint">Try a recent version of Chrome, Edge, Firefox or Safari with hardware acceleration enabled.</p>
+        <button id="btn-error-reload" class="btn btn-primary" type="button">RELOAD</button>
+      </div>
+    </section>
+
+    <!-- ===================== START ===================== -->
+    <section id="screen-start" class="screen hidden">
+      <div class="panel panel-start">
+        <h1 class="logo"><span class="logo-neon">NEON</span><span class="logo-rush">RUSH</span><span class="logo-3d">3D</span></h1>
+        <p class="tagline">Dodge. Jump. Slide. Survive the grid.</p>
+        <button id="btn-play" class="btn btn-primary btn-big" type="button">PLAY</button>
+        <div class="stat-line">
+          <div><span class="stat-label">BEST</span><span id="start-best" class="stat-value">0</span></div>
+          <div><span class="stat-label">COINS</span><span id="start-coins" class="stat-value">0</span></div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-howto" class="btn btn-ghost" type="button">HOW TO PLAY</button>
+        </div>
+        <div class="btn-row toggles">
+          <button class="btn btn-toggle" data-toggle="sound" type="button">SOUND: <b>ON</b></button>
+          <button class="btn btn-toggle" data-toggle="music" type="button">MUSIC: <b>ON</b></button>
+        </div>
+        <p class="hint-line"><span class="desktop-only">Press <kbd>Enter</kbd> to play</span><span class="touch-only">Tap PLAY to start</span></p>
+      </div>
+    </section>
+
+    <!-- ===================== HOW TO PLAY ===================== -->
+    <section id="screen-howto" class="screen hidden">
+      <div class="panel panel-howto">
+        <h2 class="screen-title">HOW TO PLAY</h2>
+        <div class="howto-grid">
+          <div class="howto-card card-keys">
+            <h3>KEYBOARD</h3>
+            <ul>
+              <li><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> switch lane</li>
+              <li><kbd>↑</kbd> <kbd>W</kbd> or <kbd>Space</kbd> jump</li>
+              <li><kbd>↓</kbd> or <kbd>S</kbd> slide (in the air: slam down)</li>
+              <li><kbd>P</kbd> / <kbd>Esc</kbd> pause · <kbd>M</kbd> mute</li>
+            </ul>
+          </div>
+          <div class="howto-card card-touch">
+            <h3>TOUCH</h3>
+            <ul>
+              <li>Swipe <b>left / right</b> to switch lane</li>
+              <li>Swipe <b>up</b> or <b>tap</b> to jump</li>
+              <li>Swipe <b>down</b> to slide or slam</li>
+            </ul>
+          </div>
+        </div>
+        <h3 class="legend-title">OBSTACLES</h3>
+        <div class="legend">
+          <div class="chip chip-barrier"><i></i><span><b>BARRIER</b> jump over</span></div>
+          <div class="chip chip-laser"><i></i><span><b>LASER GATE</b> slide under</span></div>
+          <div class="chip chip-wall"><i></i><span><b>WALL</b> change lane</span></div>
+          <div class="chip chip-mover"><i></i><span><b>DRONE</b> moves, jump it</span></div>
+        </div>
+        <h3 class="legend-title">POWER-UPS</h3>
+        <div class="legend">
+          <div class="chip chip-shield"><i></i><span><b>SHIELD</b> survive one hit</span></div>
+          <div class="chip chip-magnet"><i></i><span><b>MAGNET</b> pulls in coins</span></div>
+          <div class="chip chip-double"><i></i><span><b>x2</b> double score</span></div>
+        </div>
+        <p class="howto-note">The grid speeds up the further you go. Coins are worth 10 points each.</p>
+        <button id="btn-howto-back" class="btn btn-primary" type="button">GOT IT</button>
+      </div>
+    </section>
+
+    <!-- ===================== PAUSE ===================== -->
+    <section id="screen-pause" class="screen hidden" role="dialog" aria-labelledby="pause-title">
+      <div class="panel panel-pause">
+        <h2 id="pause-title" class="screen-title">PAUSED</h2>
+        <div class="btn-col">
+          <button id="btn-resume" class="btn btn-primary" type="button">RESUME</button>
+          <button id="btn-restart" class="btn btn-ghost" type="button">RESTART</button>
+          <button id="btn-pause-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+        </div>
+        <div class="btn-row toggles">
+          <button class="btn btn-toggle" data-toggle="sound" type="button">SOUND: <b>ON</b></button>
+          <button class="btn btn-toggle" data-toggle="music" type="button">MUSIC: <b>ON</b></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== GAME OVER ===================== -->
+    <section id="screen-gameover" class="screen hidden" role="dialog" aria-labelledby="gameover-title">
+      <div class="panel panel-gameover">
+        <h2 id="gameover-title" class="screen-title danger">GAME OVER</h2>
+        <div id="new-best" class="new-best hidden">NEW HIGH SCORE!</div>
+        <div class="final-score-label">SCORE</div>
+        <div id="final-score" class="final-score">0</div>
+        <div class="final-stats">
+          <div><span class="stat-label">DISTANCE</span><span id="final-distance" class="stat-value">0 M</span></div>
+          <div><span class="stat-label">COINS</span><span id="final-coins" class="stat-value">0</span></div>
+          <div><span class="stat-label">BEST</span><span id="final-best" class="stat-value">0</span></div>
+        </div>
+        <div class="btn-col">
+          <button id="btn-again" class="btn btn-primary btn-big" type="button">PLAY AGAIN</button>
+          <button id="btn-gameover-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+        </div>
+        <p class="hint-line desktop-only">Press <kbd>Enter</kbd> to play again</p>
+      </div>
+    </section>
+
+    <!-- Context-loss / notice overlay -->
+    <div id="notice" class="notice hidden"></div>
+    <!-- Optional FPS readout (add ?debug=1 to the URL) -->
+    <div id="debug" class="debug hidden"></div>
+  </div>
+
+  <!-- Three.js is bundled locally, so the game works offline and from file:// -->
+  <script src="js/lib/three.min.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/config.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/utils.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/shaders.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/audio.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/input.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/effects.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/world.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/player.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/obstacles.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/collectibles.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/ui.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/game.js" onerror="NR_FAIL(this)"></script>
+  <script src="js/main.js" onerror="NR_FAIL(this)"></script>
+</body>
+</html>
